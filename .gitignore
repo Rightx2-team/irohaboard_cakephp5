@@ -6,8 +6,8 @@
 /vendor/
 
 # Cache, logs and temp files / キャッシュ・ログ・一時ファイル
-/tmp/*
-/logs/*
+/tmp/**
+/logs/**
 !/tmp/cache/
 !/tmp/cache/models/
 !/tmp/cache/persistent/
@@ -29,3 +29,4 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+.phpunit.cache/

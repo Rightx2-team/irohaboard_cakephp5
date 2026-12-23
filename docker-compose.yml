@@ -1,5 +1,5 @@
 services:
-  # Application container (PHP 8.4 + Apache) / アプリケーションコンテナ
+  # Application container (PHP 8.6 + Apache) / アプリケーションコンテナ
   app:
     build: .
     ports:

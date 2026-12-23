@@ -17,7 +17,7 @@ declare(strict_types=1);
 
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
-use Migrations\TestSuite\Migrator;
+use Cake\TestSuite\Fixture\SchemaLoader;
 
 /**
  * Test runner bootstrap.
@@ -25,9 +25,22 @@ use Migrations\TestSuite\Migrator;
  * Add additional configuration/setup your application needs when running
  * unit tests in this file.
  */
-require dirname(__DIR__) . '/vendor/autoload.php';
+require dirname(__DIR__) . '/config/paths.php';
+require ROOT . '/vendor/autoload.php';
+
+foreach (['logs', 'tmp/cache/models', 'tmp/cache/persistent', 'tmp/cache/views', 'tmp/sessions', 'tmp/tests'] as $dir) {
+    if (!is_dir(ROOT . '/' . $dir)) {
+        mkdir(ROOT . '/' . $dir, 0775, true);
+    }
+}
+
+if (!getenv('SECURITY_SALT')) {
+    putenv('SECURITY_SALT=irohaboard-automated-tests-only');
+}
 
 require dirname(__DIR__) . '/config/bootstrap.php';
+
+Configure::write('Error.errorLevel', E_ALL);
 
 if (empty($_SERVER['HTTP_HOST']) && !Configure::read('App.fullBaseUrl')) {
     Configure::write('App.fullBaseUrl', 'http://localhost');
@@ -52,15 +65,11 @@ ConnectionManager::alias('test_debug_kit', 'debug_kit');
 // has been written to.
 session_id('cli');
 
-// Use migrations to build test database schema.
-//
-// Will rebuild the database if the migration state differs
-// from the migration history in files.
-//
-// If you are not using CakePHP's migrations you can
-// hook into your migration tool of choice here or
-// load schema from a SQL dump file with
-// use Cake\TestSuite\Fixture\SchemaLoader;
-// (new SchemaLoader())->loadSqlFiles('./tests/schema.sql', 'test');
-
-(new Migrator())->run();
+// Keep the smoke tests isolated from the application's MySQL database.
+ConnectionManager::drop('test');
+ConnectionManager::setConfig('test', [
+    'className' => 'Cake\Database\Connection',
+    'driver' => 'Cake\Database\Driver\Sqlite',
+    'database' => ':memory:',
+]);
+(new SchemaLoader())->loadSqlFiles(TESTS . 'schema.sql', 'test');

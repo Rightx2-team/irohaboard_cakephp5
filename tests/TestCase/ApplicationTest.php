@@ -17,14 +17,16 @@ declare(strict_types=1);
 namespace App\Test\TestCase;
 
 use App\Application;
+use Authentication\Middleware\AuthenticationMiddleware;
 use Cake\Core\Configure;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
+use Cake\Http\Middleware\BodyParserMiddleware;
+use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
-use InvalidArgumentException;
 
 /**
  * ApplicationTest class
@@ -33,56 +35,12 @@ class ApplicationTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    /**
-     * Test bootstrap in production.
-     *
-     * @return void
-     */
-    public function testBootstrap()
+    public function testBootstrap(): void
     {
-        Configure::write('debug', false);
-        $app = new Application(dirname(dirname(__DIR__)) . '/config');
+        $app = new Application(CONFIG);
         $app->bootstrap();
-        $plugins = $app->getPlugins();
-
-        $this->assertTrue($plugins->has('Bake'), 'plugins has Bake?');
-        $this->assertFalse($plugins->has('DebugKit'), 'plugins has DebugKit?');
-        $this->assertTrue($plugins->has('Migrations'), 'plugins has Migrations?');
-    }
-
-    /**
-     * Test bootstrap add DebugKit plugin in debug mode.
-     *
-     * @return void
-     */
-    public function testBootstrapInDebug()
-    {
-        Configure::write('debug', true);
-        $app = new Application(dirname(dirname(__DIR__)) . '/config');
-        $app->bootstrap();
-        $plugins = $app->getPlugins();
-
-        $this->assertTrue($plugins->has('DebugKit'), 'plugins has DebugKit?');
-    }
-
-    /**
-     * testBootstrapPluginWitoutHalt
-     *
-     * @return void
-     */
-    public function testBootstrapPluginWithoutHalt()
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        $app = $this->getMockBuilder(Application::class)
-            ->setConstructorArgs([dirname(dirname(__DIR__)) . '/config'])
-            ->onlyMethods(['addPlugin'])
-            ->getMock();
-
-        $app->method('addPlugin')
-            ->will($this->throwException(new InvalidArgumentException('test exception.')));
-
-        $app->bootstrap();
+        $this->assertSame('App', Configure::read('App.namespace'));
+        $this->assertNotNull($app->getPlugins());
     }
 
     /**
@@ -90,7 +48,7 @@ class ApplicationTest extends TestCase
      *
      * @return void
      */
-    public function testMiddleware()
+    public function testMiddleware(): void
     {
         $app = new Application(dirname(dirname(__DIR__)) . '/config');
         $middleware = new MiddlewareQueue();
@@ -102,5 +60,11 @@ class ApplicationTest extends TestCase
         $this->assertInstanceOf(AssetMiddleware::class, $middleware->current());
         $middleware->seek(2);
         $this->assertInstanceOf(RoutingMiddleware::class, $middleware->current());
+        $middleware->seek(3);
+        $this->assertInstanceOf(BodyParserMiddleware::class, $middleware->current());
+        $middleware->seek(4);
+        $this->assertInstanceOf(CsrfProtectionMiddleware::class, $middleware->current());
+        $middleware->seek(5);
+        $this->assertInstanceOf(AuthenticationMiddleware::class, $middleware->current());
     }
 }

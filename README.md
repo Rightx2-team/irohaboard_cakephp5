@@ -1,6 +1,6 @@
-# [iroha Board — CakePHP 5 / PHP 8.5 Edition](https://rightx2-team.github.io/irohaboard_cakephp5/)
+# [iroha Board — CakePHP 5 / PHP 8.6 Edition](https://rightx2-team.github.io/irohaboard_cakephp5/)
 
-**Version 5.0.0**
+**Version 6.0.0**
 
 A modernized fork of [iroha Board](https://irohaboard.irohasoft.jp/), an open-source LMS (Learning Management System) originally built with CakePHP 2.x and PHP 7.x.
 
@@ -8,10 +8,10 @@ A modernized fork of [iroha Board](https://irohaboard.irohasoft.jp/), an open-so
 
 ## What's Changed
 
-| | Original | This Fork (v5.0.0) |
+| | Original | This Fork (v6.0.0) |
 |---|---|---|
 | Framework | CakePHP 2.x | CakePHP 5.x |
-| PHP | 7.x | 8.5.1 |
+| PHP | 7.x | 8.6.1 |
 | Language | Japanese only | Japanese / English |
 | Authentication | Local DB only | Local DB + AD/LDAP |
 | Docker | Not supported | Supported |
@@ -23,8 +23,8 @@ A modernized fork of [iroha Board](https://irohaboard.irohasoft.jp/), an open-so
   - Replaced deprecated APIs with CakePHP 5 equivalents
   - Authentication rewritten using `cakephp/authentication` plugin
 
-- **PHP 8.5.1 compatibility**
-  - Resolved all deprecation warnings and type errors
+- **PHP 8.6 compatibility**
+  - Syntax, login, authentication and language switching are checked in CI
   - Modernized code throughout controllers, models, and templates
 
 - **Bilingual support (Japanese / English)**
@@ -44,7 +44,7 @@ A modernized fork of [iroha Board](https://irohaboard.irohasoft.jp/), an open-so
 
 - **Docker support**
   - Single command startup with Docker Compose
-  - PHP 8.4 + Apache + MariaDB containers
+  - PHP 8.6.1 + Apache + MariaDB containers
   - Separate configurations for local development and production
 
 ---
@@ -103,6 +103,27 @@ docker compose exec app bash
 docker compose exec db mariadb -u irohaboard -p
 ```
 
+### PHP compatibility checks
+
+PHP 8.6.1 is the deployment target. PHP 8.4, 8.5 and 8.6 are checked in CI.
+After changing PHP versions, install the locked dependencies and verify the platform:
+
+```bash
+composer install
+composer validate --strict
+composer check-platform-reqs
+composer test
+```
+
+The Docker build installs production dependencies and the LDAP extension.
+Existing installations should back up their database and uploaded files, rebuild
+the application image, and check login, course access, tests and file downloads.
+This PHP upgrade does not require a database schema migration.
+The automated smoke tests use an isolated SQLite database and cover login,
+local authentication, CSRF protection and language switching. MariaDB queries,
+live AD/LDAP connections and browser playback/downloads still need integration
+checks in the deployment environment.
+
 ### Local development
 
 For local development, `docker-compose.override.yml` is automatically loaded, which:
@@ -133,11 +154,11 @@ DB_ROOT_PASSWORD=<strong password>
 
 ### Requirements
 
-- PHP 8.1 or higher (tested on 8.5.1)
-- CakePHP 5.x
+- PHP 8.4.1 or higher within PHP 8.x (Docker targets PHP 8.6.1)
+- CakePHP 5.4.x
 - MySQL / MariaDB
 - Apache with `mod_rewrite` enabled
-- `php-ldap` extension (required for AD/LDAP authentication)
+- PHP extensions: `intl`, `mbstring`, `pdo_mysql`, `simplexml`, `zip`; `ldap` for AD/LDAP authentication
 
 ### Steps
 
@@ -191,6 +212,13 @@ protected array $_defaultConfig = [
 ---
 
 ## Changelog
+
+### v6.0.0
+- **Breaking change:** minimum PHP requirement raised from 8.1 to 8.4.1 (PHP 8.x only)
+- PHP 8.6.1 deployment target with updated CakePHP 5.4 and authentication dependencies
+- Docker now installs production dependencies and the LDAP extension
+- CI coverage for PHP 8.4, 8.5 and 8.6, with login, authentication and language smoke tests
+- Updated PHPUnit and development tool configuration
 
 ### v5.0.0
 - Full migration from CakePHP 2.x to CakePHP 5.x

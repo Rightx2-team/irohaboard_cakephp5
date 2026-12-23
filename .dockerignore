@@ -1,0 +1,13 @@
+.git
+.aws
+.agents
+.codex
+.env
+config/app_local.php
+vendor
+tmp
+logs
+files/*
+webroot/files/*
+webroot/uploads/*
+.phpunit.cache

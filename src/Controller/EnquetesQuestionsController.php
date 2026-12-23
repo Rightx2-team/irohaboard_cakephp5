@@ -23,7 +23,7 @@ class EnquetesQuestionsController extends AppController
 {
     public function index(int $content_id, ?int $record_id = null): void
     {
-        $content   = $this->fetchTable('Contents')->get($content_id, ['contain' => ['Courses']]);
+        $content   = $this->fetchTable('Contents')->get($content_id, contain: ['Courses']);
         $questions = $this->fetchTable('ContentsQuestions');
         $records   = $this->fetchTable('Records');
         $record    = null;
@@ -39,7 +39,7 @@ class EnquetesQuestionsController extends AppController
         }
 
         if ($record_id !== null) {
-            $record = $records->get($record_id, ['contain' => ['RecordsQuestions']]);
+            $record = $records->get($record_id, contain: ['RecordsQuestions']);
 
             if (!$this->isAdminPage() && $this->isRecordPage() && $record->user_id != $this->readAuthUser('id')) {
                 throw new NotFoundException(__('Invalid access'));

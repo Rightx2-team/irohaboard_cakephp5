@@ -21,7 +21,7 @@ class ContentsQuestionsController extends AppController
      */
     public function index(int $content_id, ?int $record_id = null): void
     {
-        $content = $this->fetchTable('Contents')->get($content_id, ['contain' => ['Courses']]);
+        $content = $this->fetchTable('Contents')->get($content_id, contain: ['Courses']);
 
         // Permission check / 権限チェック
         if (!$this->isAdminPage()) {
@@ -40,7 +40,7 @@ class ContentsQuestionsController extends AppController
 
         if ($record_id !== null) {
             // Test result display mode / テスト結果表示モード
-            $record = $records->get($record_id, ['contain' => ['RecordsQuestions']]);
+            $record = $records->get($record_id, contain: ['RecordsQuestions']);
 
             if (!$this->isAdminPage() && $this->isRecordPage() && $record->user_id != $this->readAuthUser('id')) {
                 throw new NotFoundException(__('Invalid access'));
