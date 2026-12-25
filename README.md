@@ -1,4 +1,4 @@
-# [iroha Board — CakePHP 5 / PHP 8.6 Edition](https://rightx2-team.github.io/irohaboard_cakephp5/)
+# [iroha Board — CakePHP 5 / PHP 8.6 Edition](https://github.com/Rightx2-team/irohaboard_cakephp5)
 
 **Version 6.0.0**
 
