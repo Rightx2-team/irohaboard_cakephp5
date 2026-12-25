@@ -1,5 +1,10 @@
+includes:
+    - vendor/cakedc/cakephp-phpstan/extension.neon
+
 parameters:
     level: 8
     treatPhpDocTypesAsCertain: false
+    bootstrapFiles:
+        - config/phpstan-bootstrap.php
     paths:
         - src/

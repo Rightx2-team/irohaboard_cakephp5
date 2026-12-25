@@ -8,6 +8,9 @@ use Cake\Http\Response;
 
 class GroupsController extends AppController
 {
+    /**
+     * List groups in the administration area.
+     */
     public function adminIndex(): void
     {
         $groupsTable = $this->fetchTable('Groups');
@@ -18,6 +21,9 @@ class GroupsController extends AppController
         $this->set(compact('groups'));
     }
 
+    /**
+     * Create an entry in groups.
+     */
     public function adminAdd(): ?Response
     {
         $groupsTable = $this->fetchTable('Groups');
@@ -27,6 +33,7 @@ class GroupsController extends AppController
             $group = $groupsTable->patchEntity($group, $this->request->getData());
             if ($groupsTable->save($group)) {
                 $this->Flash->success(__('グループを追加しました'));
+
                 return $this->redirect(['action' => 'adminIndex']);
             }
             $this->Flash->error(__('保存に失敗しました'));
@@ -34,10 +41,13 @@ class GroupsController extends AppController
 
         $courses = $this->fetchTable('Courses')->find('list', keyField: 'id', valueField: 'title')->toArray();
         $this->set(compact('group', 'courses'));
-        $this->render('admin_edit');
-        return null;
+
+        return $this->render('admin_edit');
     }
 
+    /**
+     * Edit an entry in groups.
+     */
     public function adminEdit(?int $group_id = null): ?Response
     {
         $groupsTable = $this->fetchTable('Groups');
@@ -52,6 +62,7 @@ class GroupsController extends AppController
             $group = $groupsTable->patchEntity($group, $this->request->getData());
             if ($groupsTable->save($group)) {
                 $this->Flash->success(__('グループを更新しました'));
+
                 return $this->redirect(['action' => 'adminIndex']);
             }
             $this->Flash->error(__('保存に失敗しました'));
@@ -59,9 +70,13 @@ class GroupsController extends AppController
 
         $courses = $this->fetchTable('Courses')->find('list', keyField: 'id', valueField: 'title')->toArray();
         $this->set(compact('group', 'courses'));
+
         return null;
     }
 
+    /**
+     * Delete an entry from groups.
+     */
     public function adminDelete(?int $group_id = null): ?Response
     {
         $this->request->allowMethod(['post', 'delete']);
@@ -77,6 +92,7 @@ class GroupsController extends AppController
         } else {
             $this->Flash->error(__('削除に失敗しました'));
         }
+
         return $this->redirect(['action' => 'adminIndex']);
     }
 }

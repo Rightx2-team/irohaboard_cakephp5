@@ -44,7 +44,7 @@ jobs:
       run: vendor/bin/phpunit
 
   coding-standard:
-    name: Coding Standard & Static Analysis
+    name: Coding Standard
     runs-on: ubuntu-22.04
 
     steps:
@@ -56,7 +56,7 @@ jobs:
         php-version: '8.6'
         extensions: mbstring, intl
         coverage: none
-        tools: cs2pr, phpstan:2
+        tools: cs2pr
 
     - name: Composer install
       uses: ramsey/composer-install@v2
@@ -64,6 +64,22 @@ jobs:
     - name: Run PHP CodeSniffer
       run: vendor/bin/phpcs --report=checkstyle | cs2pr
 
-    - name: Run phpstan
-      if: always()
-      run: phpstan
+  static-analysis:
+    name: PHPStan
+    runs-on: ubuntu-22.04
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.6'
+        extensions: mbstring, intl
+        coverage: none
+
+    - name: Composer install
+      uses: ramsey/composer-install@v2
+
+    - name: Run PHPStan
+      run: composer stan

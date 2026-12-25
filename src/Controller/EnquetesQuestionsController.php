@@ -7,12 +7,12 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Controller;
 
 use Cake\Http\Exception\NotFoundException;
+use Cake\Http\Response;
 
 /**
  * Survey controller / アンケートコントローラ
@@ -21,12 +21,15 @@ use Cake\Http\Exception\NotFoundException;
  */
 class EnquetesQuestionsController extends AppController
 {
-    public function index(int $content_id, ?int $record_id = null): void
+    /**
+     * Display survey questions or save the submitted answers.
+     */
+    public function index(int $content_id, ?int $record_id = null): ?Response
     {
-        $content   = $this->fetchTable('Contents')->get($content_id, contain: ['Courses']);
+        $content = $this->fetchTable('Contents')->get($content_id, contain: ['Courses']);
         $questions = $this->fetchTable('ContentsQuestions');
-        $records   = $this->fetchTable('Records');
-        $record    = null;
+        $records = $this->fetchTable('Records');
+        $record = null;
 
         if (!$this->isAdminPage()) {
             if (!$this->fetchTable('Courses')->hasRight($this->readAuthUser('id'), $content->course_id)) {
@@ -62,29 +65,29 @@ class EnquetesQuestionsController extends AppController
         }
 
         if ($this->request->is('post')) {
-            $details   = [];
+            $details = [];
             $study_sec = $this->getData('ContentsQuestion')['study_sec'] ?? 0;
 
             foreach ($contentsQuestions as $q) {
                 $details[] = [
                     'question_id' => $q->id,
-                    'answer'      => $this->getData('answer_' . $q->id),
-                    'is_correct'  => -1,
+                    'answer' => $this->getData('answer_' . $q->id),
+                    'is_correct' => -1,
                 ];
             }
 
             $recordEntity = $records->newEntity([
-                'user_id'     => $this->readAuthUser('id'),
-                'course_id'   => $content->course->id,
-                'content_id'  => $content_id,
-                'study_sec'   => $study_sec,
-                'is_passed'   => 2,
+                'user_id' => $this->readAuthUser('id'),
+                'course_id' => $content->course_id,
+                'content_id' => $content_id,
+                'study_sec' => $study_sec,
+                'is_passed' => 2,
                 'is_complete' => 1,
             ]);
 
             if ($records->save($recordEntity)) {
                 $new_record_id = $recordEntity->id;
-                $rq            = $this->fetchTable('RecordsQuestions');
+                $rq = $this->fetchTable('RecordsQuestions');
 
                 foreach ($details as $detail) {
                     $detail['record_id'] = $new_record_id;
@@ -93,28 +96,40 @@ class EnquetesQuestionsController extends AppController
 
                 $this->deleteSession('Iroha.RondomQuestions.' . $content_id . '.id_list');
                 $this->Flash->success(__('回答内容を送信しました'));
-                $this->redirect(['action' => 'record', $content_id, $new_record_id]);
-                return;
+
+                return $this->redirect(['action' => 'record', $content_id, $new_record_id]);
             }
         }
 
-        $is_record       = $this->isRecordPage();
+        $is_record = $this->isRecordPage();
         $is_admin_record = $this->isAdminPage() && $this->isRecordPage();
 
         $this->set(compact('content', 'contentsQuestions', 'record', 'is_record', 'is_admin_record'));
+
+        return null;
     }
 
-    public function record(int $content_id, int $record_id): void
+    /**
+     * Display the answers and results for a learning record.
+     */
+    public function record(int $content_id, int $record_id): ?Response
     {
-        $this->index($content_id, $record_id);
-        $this->render('index');
+        $response = $this->index($content_id, $record_id);
+
+        return $response ?? $this->render('index');
     }
 
-    public function adminRecord(int $content_id, int $record_id): void
+    /**
+     * Display a learner's answers and results for an administrator.
+     */
+    public function adminRecord(int $content_id, int $record_id): ?Response
     {
-        $this->record($content_id, $record_id);
+        return $this->record($content_id, $record_id);
     }
 
+    /**
+     * List survey questions in the administration area.
+     */
     public function adminIndex(int $content_id): void
     {
         $contentsQuestions = $this->fetchTable('ContentsQuestions')->find()
@@ -126,13 +141,20 @@ class EnquetesQuestionsController extends AppController
         $this->set(compact('content', 'contentsQuestions'));
     }
 
-    public function adminAdd(int $content_id): void
+    /**
+     * Create an entry in survey questions.
+     */
+    public function adminAdd(int $content_id): ?Response
     {
-        $this->adminEdit($content_id);
-        $this->render('admin_edit');
+        $response = $this->adminEdit($content_id);
+
+        return $response ?? $this->render('admin_edit');
     }
 
-    public function adminEdit(int $content_id, ?int $question_id = null): void
+    /**
+     * Edit an entry in survey questions.
+     */
+    public function adminEdit(int $content_id, ?int $question_id = null): ?Response
     {
         $questions = $this->fetchTable('ContentsQuestions');
 
@@ -146,9 +168,9 @@ class EnquetesQuestionsController extends AppController
             $data = $this->request->getData();
 
             if ($question_id === null) {
-                $data['user_id']    = $this->readAuthUser('id');
+                $data['user_id'] = $this->readAuthUser('id');
                 $data['content_id'] = $content_id;
-                $data['sort_no']    = $questions->getNextSortNo($content_id);
+                $data['sort_no'] = $questions->getNextSortNo($content_id);
             }
 
             $entity = $question_id ? $questions->get($question_id) : $questions->newEmptyEntity();
@@ -156,8 +178,8 @@ class EnquetesQuestionsController extends AppController
 
             if ($questions->save($entity)) {
                 $this->Flash->success(__('質問が保存されました'));
-                $this->redirect(['controller' => 'EnquetesQuestions', 'action' => 'adminIndex', $content_id]);
-                return;
+
+                return $this->redirect(['controller' => 'EnquetesQuestions', 'action' => 'adminIndex', $content_id]);
             }
             $this->Flash->error(__('The contents question could not be saved. Please, try again.'));
         } else {
@@ -165,9 +187,14 @@ class EnquetesQuestionsController extends AppController
         }
 
         $this->set(compact('content', 'entity'));
+
+        return null;
     }
 
-    public function adminDelete(?int $question_id = null): void
+    /**
+     * Delete an entry from survey questions.
+     */
+    public function adminDelete(?int $question_id = null): ?Response
     {
         $questions = $this->fetchTable('ContentsQuestions');
 
@@ -180,20 +207,28 @@ class EnquetesQuestionsController extends AppController
 
         if ($questions->delete($question)) {
             $this->Flash->success(__('質問が削除されました'));
-            $this->redirect(['controller' => 'EnquetesQuestions', 'action' => 'adminIndex', $question->content_id]);
-            return;
+
+            return $this->redirect([
+                'controller' => 'EnquetesQuestions',
+                'action' => 'adminIndex',
+                $question->content_id,
+            ]);
         }
 
         $this->Flash->error(__('The contents question could not be deleted. Please, try again.'));
-        $this->redirect(['action' => 'adminIndex']);
+
+        return $this->redirect(['action' => 'adminIndex']);
     }
 
+    /**
+     * Save the submitted display order for survey questions.
+     */
     public function adminOrder(): void
     {
         $this->autoRender = false;
 
         if ($this->request->is('ajax')) {
-            $this->fetchTable('ContentsQuestions')->setOrder($this->getData('id_list'));
+            $this->fetchTable('ContentsQuestions')->setOrder($this->getOrderIds());
             echo 'OK';
         }
     }

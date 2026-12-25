@@ -7,13 +7,21 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Entity;
 
 use Cake\ORM\Entity;
 
+/**
+ * @property int $id
+ * @property string|null $log_type
+ * @property string|null $log_content
+ * @property int|null $user_id
+ * @property string|null $user_ip
+ * @property string|null $user_agent
+ * @property \Cake\I18n\DateTime|null $created
+ */
 class Log extends Entity
 {
     /**

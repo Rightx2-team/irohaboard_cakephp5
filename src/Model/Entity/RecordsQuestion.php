@@ -7,13 +7,22 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Entity;
 
 use Cake\ORM\Entity;
 
+/**
+ * @property int $id
+ * @property int $record_id
+ * @property int $question_id
+ * @property string|null $answer
+ * @property string|null $correct
+ * @property int|null $is_correct
+ * @property int $score
+ * @property \Cake\I18n\DateTime|null $created
+ */
 class RecordsQuestion extends Entity
 {
     /**

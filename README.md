@@ -112,8 +112,14 @@ After changing PHP versions, install the locked dependencies and verify the plat
 composer install
 composer validate --strict
 composer check-platform-reqs
-composer test
+composer check
+composer stan
 ```
+
+`composer check` runs PHPUnit and the CakePHP coding standard checks.
+PHPStan runs at level 8 using the development dependencies in `composer.lock`.
+Its bootstrap loads CakePHP symbols without connecting to the database. The
+PHPStan CI job is separate from the coding standard check.
 
 The Docker build installs production dependencies and the LDAP extension.
 Existing installations should back up their database and uploaded files, rebuild

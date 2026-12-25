@@ -7,15 +7,20 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Table;
 
 use Cake\Validation\Validator;
 
+/**
+ * @extends \App\Model\Table\AppTable<\App\Model\Entity\UsersCourse>
+ */
 class UsersCoursesTable extends AppTable
 {
+    /**
+     * Configure the table, its associations and its behaviors.
+     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -28,6 +33,9 @@ class UsersCoursesTable extends AppTable
         $this->belongsTo('Courses', ['foreignKey' => 'course_id']);
     }
 
+    /**
+     * Define the default validation rules for this table.
+     */
     public function validationDefault(Validator $validator): Validator
     {
         $validator->integer('user_id');
@@ -40,7 +48,7 @@ class UsersCoursesTable extends AppTable
      * Get the list of enrolled courses with study history. / 学習履歴付き受講コース一覧を取得
      *
      * @param int $user_id User ID. / ユーザのID
-     * @return array List of enrolled courses. / 受講コース一覧
+     * @return array<array<string, mixed>> List of enrolled courses. / 受講コース一覧
      */
     public function getCourseRecord(int $user_id): array
     {
@@ -79,7 +87,9 @@ class UsersCoursesTable extends AppTable
             AND status = 1
           GROUP BY course_id) ContentCount
      ON ContentCount.course_id = Course.id
-  WHERE id IN (SELECT course_id FROM ib_users_groups ug INNER JOIN ib_groups_courses gc ON ug.group_id = gc.group_id WHERE user_id = :user_id)
+  WHERE id IN (SELECT course_id FROM ib_users_groups ug
+                 INNER JOIN ib_groups_courses gc ON ug.group_id = gc.group_id
+                 WHERE user_id = :user_id)
      OR id IN (SELECT course_id FROM ib_users_courses WHERE user_id = :user_id)
   ORDER BY Course.sort_no asc
 EOF;

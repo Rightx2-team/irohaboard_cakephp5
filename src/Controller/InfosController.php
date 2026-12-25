@@ -8,6 +8,9 @@ use Cake\Http\Response;
 
 class InfosController extends AppController
 {
+    /**
+     * List announcements in the administration area.
+     */
     public function adminIndex(): void
     {
         $infosTable = $this->fetchTable('Infos');
@@ -16,6 +19,9 @@ class InfosController extends AppController
         $this->set(compact('infos'));
     }
 
+    /**
+     * Create an entry in announcements.
+     */
     public function adminAdd(): ?Response
     {
         $infosTable = $this->fetchTable('Infos');
@@ -25,10 +31,11 @@ class InfosController extends AppController
             $info = $infosTable->patchEntity($info, $this->request->getData());
             $identity = $this->Authentication->getIdentity();
             if ($identity) {
-                $info->user_id = $identity->getIdentifier();
+                $info->user_id = $this->requireUserId();
             }
             if ($infosTable->save($info)) {
                 $this->Flash->success(__('お知らせを追加しました'));
+
                 return $this->redirect(['action' => 'adminIndex']);
             }
             $this->Flash->error(__('保存に失敗しました'));
@@ -36,10 +43,13 @@ class InfosController extends AppController
 
         $groups = $this->fetchTable('Groups')->find('list', keyField: 'id', valueField: 'title')->toArray();
         $this->set(compact('info', 'groups'));
-        $this->render('admin_edit');
-        return null;
+
+        return $this->render('admin_edit');
     }
 
+    /**
+     * Edit an entry in announcements.
+     */
     public function adminEdit(?int $info_id = null): ?Response
     {
         $infosTable = $this->fetchTable('Infos');
@@ -54,6 +64,7 @@ class InfosController extends AppController
             $info = $infosTable->patchEntity($info, $this->request->getData());
             if ($infosTable->save($info)) {
                 $this->Flash->success(__('お知らせを更新しました'));
+
                 return $this->redirect(['action' => 'adminIndex']);
             }
             $this->Flash->error(__('保存に失敗しました'));
@@ -61,9 +72,13 @@ class InfosController extends AppController
 
         $groups = $this->fetchTable('Groups')->find('list', keyField: 'id', valueField: 'title')->toArray();
         $this->set(compact('info', 'groups'));
+
         return null;
     }
 
+    /**
+     * Delete an entry from announcements.
+     */
     public function adminDelete(?int $info_id = null): ?Response
     {
         $this->request->allowMethod(['post', 'delete']);
@@ -79,9 +94,13 @@ class InfosController extends AppController
         } else {
             $this->Flash->error(__('削除に失敗しました'));
         }
+
         return $this->redirect(['action' => 'adminIndex']);
     }
 
+    /**
+     * Render the announcement list.
+     */
     public function index(): void
     {
         $infosTable = $this->fetchTable('Infos');
@@ -89,6 +108,9 @@ class InfosController extends AppController
         $this->set(compact('infos'));
     }
 
+    /**
+     * Render the selected announcement.
+     */
     public function view(int $id): void
     {
         $infosTable = $this->fetchTable('Infos');

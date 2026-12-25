@@ -7,16 +7,20 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Table;
 
-use Cake\ORM\RulesChecker;
 use Cake\Validation\Validator;
 
+/**
+ * @extends \App\Model\Table\AppTable<\App\Model\Entity\Content>
+ */
 class ContentsTable extends AppTable
 {
+    /**
+     * Configure the table, its associations and its behaviors.
+     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -92,7 +96,7 @@ class ContentsTable extends AppTable
      * @param int    $user_id   Target user ID. / 取得対象のユーザID
      * @param int    $course_id Target course ID. / 取得対象のコースID
      * @param string $role      Role of the accessor (if admin, also retrieves unpublished content). / 取得者の権限（admin の場合、非公開コンテンツも取得）
-     * @return array Content list with study history. / 学習履歴付きコンテンツ一覧
+     * @return array<array<string, mixed>> Content list with study history. / 学習履歴付きコンテンツ一覧
      */
     public function getContentRecord(int $user_id, int $course_id, string $role = 'user'): array
     {
@@ -141,9 +145,9 @@ class ContentsTable extends AppTable
 EOF;
 
         $params = [
-            'user_id'   => $user_id,
+            'user_id' => $user_id,
             'course_id' => $course_id,
-            'role'      => $role,
+            'role' => $role,
         ];
 
         return $this->rawQuery($sql, $params);
@@ -152,13 +156,13 @@ EOF;
     /**
      * Reorder contents. / コンテンツの並べ替え
      *
-     * @param array $id_list List of content IDs in sort order. / コンテンツのIDリスト（並び順）
+     * @param list<int|string> $id_list List of content IDs in sort order. / コンテンツのIDリスト（並び順）
      */
     public function setOrder(array $id_list): void
     {
         foreach ($id_list as $i => $id) {
             $sql = 'UPDATE ib_contents SET sort_no = :sort_no WHERE id = :id';
-            $this->rawQuery($sql, ['sort_no' => ($i + 1), 'id' => $id]);
+            $this->rawQuery($sql, ['sort_no' => $i + 1, 'id' => $id]);
         }
     }
 
@@ -175,6 +179,6 @@ EOF;
             ->where(['course_id' => $course_id])
             ->first();
 
-        return (int)($result['sort_no'] ?? 0) + 1;
+        return (int)($result->sort_no ?? 0) + 1;
     }
 }

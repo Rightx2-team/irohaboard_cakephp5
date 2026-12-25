@@ -7,13 +7,27 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Entity;
 
 use Cake\ORM\Entity;
 
+/**
+ * @property int $id
+ * @property string $title
+ * @property string|null $introduction
+ * @property \Cake\I18n\DateTime|null $opened
+ * @property \Cake\I18n\DateTime $created
+ * @property \Cake\I18n\DateTime|null $modified
+ * @property \Cake\I18n\DateTime|null $deleted
+ * @property int $sort_no
+ * @property string|null $comment
+ * @property int $user_id
+ * @property list<\App\Model\Entity\Group> $groups
+ * @property list<\App\Model\Entity\User> $users
+ * @property list<\App\Model\Entity\Content> $contents
+ */
 class Course extends Entity
 {
     /**

@@ -3,9 +3,10 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\Http\Exception\NotFoundException;
 use Cake\Core\Configure;
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Throwable;
 
 class ContentsController extends AppController
 {
@@ -37,27 +38,23 @@ class ContentsController extends AppController
 
             $identity = $this->Authentication->getIdentity();
             if ($identity) {
-                $data['user_id'] = $identity->getIdentifier();
+                $data['user_id'] = $this->requireUserId();
             }
 
-            if (method_exists($contentsTable, 'getNextSortNo')) {
-                $data['sort_no'] = $contentsTable->getNextSortNo($course_id);
-            } else {
-                $max = $contentsTable->find()->where(['course_id' => $course_id])->select(['max' => 'MAX(sort_no)'])->first();
-                $data['sort_no'] = (int)($max->max ?? 0) + 1;
-            }
+            $data['sort_no'] = $contentsTable->getNextSortNo($course_id);
 
             $content = $contentsTable->patchEntity($content, $data);
             if ($contentsTable->save($content)) {
                 $this->Flash->success(__('コンテンツを追加しました'));
+
                 return $this->redirect(['action' => 'adminIndex', $course_id]);
             }
             $this->Flash->error(__('保存に失敗しました'));
         }
 
         $this->set(compact('content', 'course'));
-        $this->render('admin_edit');
-        return null;
+
+        return $this->render('admin_edit');
     }
 
     /**
@@ -81,12 +78,14 @@ class ContentsController extends AppController
             $content = $contentsTable->patchEntity($content, $data);
             if ($contentsTable->save($content)) {
                 $this->Flash->success(__('コンテンツを更新しました'));
+
                 return $this->redirect(['action' => 'adminIndex', $course_id]);
             }
             $this->Flash->error(__('保存に失敗しました'));
         }
 
         $this->set(compact('content', 'course'));
+
         return null;
     }
 
@@ -126,19 +125,13 @@ class ContentsController extends AppController
         $this->autoRender = false;
 
         if ($this->request->is('post')) {
-            $idList = $this->request->getData('id_list');
-            if (is_array($idList)) {
-                $contentsTable = $this->fetchTable('Contents');
-                if (method_exists($contentsTable, 'setOrder')) {
-                    $contentsTable->setOrder($idList);
-                } else {
-                    foreach ($idList as $i => $id) {
-                        $contentsTable->updateAll(['sort_no' => $i + 1], ['id' => $id]);
-                    }
-                }
-            }
+            $idList = $this->getOrderIds();
+            $contentsTable = $this->fetchTable('Contents');
+            $contentsTable->setOrder($idList);
+
             return $this->response->withType('text/plain')->withStringBody('OK');
         }
+
         return null;
     }
 
@@ -149,29 +142,23 @@ class ContentsController extends AppController
     {
         $course = $this->fetchTable('Courses')->get($course_id);
         $identity = $this->Authentication->getIdentity();
-        $authUserId = $identity ? $identity->getIdentifier() : 0;
-        $role = $identity ? $identity->get('role') : 'user';
+        $authUserId = $identity ? $this->requireUserId() : 0;
+        $role = $identity ? ($identity['role'] ?? 'user') : 'user';
 
         $coursesTable = $this->fetchTable('Courses');
-        if (!method_exists($coursesTable, 'hasRight') || !$coursesTable->hasRight($authUserId, $course_id)) {
+        if (!$coursesTable->hasRight($authUserId, $course_id)) {
             // Simplified permission check / 権限チェックを簡略化
         }
 
         $contentsTable = $this->fetchTable('Contents');
-        if (method_exists($contentsTable, 'getContentRecord')) {
-            $contents = $contentsTable->getContentRecord($user_id ?? $authUserId, $course_id, $role);
-        } else {
-            $contents = $contentsTable->find()
-                ->where(['course_id' => $course_id])
-                ->orderByAsc('sort_no')
-                ->all();
-        }
+        $contents = $contentsTable->getContentRecord($user_id ?? $authUserId, $course_id, $role);
 
         $this->set(compact('course', 'contents'));
     }
 
     /**
      * Admin: file upload / 管理: ファイルアップロード
+     *
      * @param string $file_type 'file' | 'image' | 'movie'
      */
     public function adminUpload(string $file_type): void
@@ -182,15 +169,15 @@ class ContentsController extends AppController
         switch ($file_type) {
             case 'file':
                 $upload_extensions = (array)Configure::read('upload_extensions');
-                $upload_maxsize    = (int)Configure::read('upload_maxsize');
+                $upload_maxsize = (int)Configure::read('upload_maxsize');
                 break;
             case 'image':
                 $upload_extensions = (array)Configure::read('upload_image_extensions');
-                $upload_maxsize    = (int)Configure::read('upload_image_maxsize');
+                $upload_maxsize = (int)Configure::read('upload_image_maxsize');
                 break;
             case 'movie':
                 $upload_extensions = (array)Configure::read('upload_movie_extensions');
-                $upload_maxsize    = (int)Configure::read('upload_movie_maxsize');
+                $upload_maxsize = (int)Configure::read('upload_movie_maxsize');
                 break;
             default:
                 throw new NotFoundException(__('Invalid access'));
@@ -212,8 +199,8 @@ class ContentsController extends AppController
                     $mode = 'error';
                 } else {
                     $original_file_name = $uploadedFile->getClientFilename();
-                    $size               = $uploadedFile->getSize();
-                    $extension          = '.' . strtolower(pathinfo($original_file_name, PATHINFO_EXTENSION));
+                    $size = $uploadedFile->getSize();
+                    $extension = '.' . strtolower(pathinfo($original_file_name, PATHINFO_EXTENSION));
 
                     if (!in_array($extension, $upload_extensions, true)) {
                         $this->Flash->error(__('アップロードされたファイルの形式は許可されていません'));
@@ -239,7 +226,7 @@ class ContentsController extends AppController
                             $uploadedFile->moveTo($target);
                             $file_url = $new_name;
                             $mode = 'complete';
-                        } catch (\Throwable $e) {
+                        } catch (Throwable $e) {
                             $this->Flash->error(__('ファイルの保存に失敗しました'));
                             $mode = 'error';
                         }
@@ -261,24 +248,27 @@ class ContentsController extends AppController
         $this->autoRender = false;
 
         if (!$this->request->is('post')) {
-            return $this->response->withType('application/json')->withStringBody(json_encode([false]));
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([false], JSON_THROW_ON_ERROR));
         }
 
         $upload_extensions = (array)Configure::read('upload_image_extensions');
-        $upload_maxsize    = (int)Configure::read('upload_image_maxsize');
+        $upload_maxsize = (int)Configure::read('upload_image_maxsize');
 
         $uploaded = $this->request->getUploadedFiles();
         $uploadedFile = $uploaded['file'] ?? null;
 
         if (!$uploadedFile || $uploadedFile->getError() !== UPLOAD_ERR_OK) {
-            return $this->response->withType('application/json')->withStringBody(json_encode([false]));
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([false], JSON_THROW_ON_ERROR));
         }
 
         $original_file_name = $uploadedFile->getClientFilename();
         $extension = '.' . strtolower(pathinfo($original_file_name, PATHINFO_EXTENSION));
 
         if (!in_array($extension, $upload_extensions, true) || $uploadedFile->getSize() > $upload_maxsize) {
-            return $this->response->withType('application/json')->withStringBody(json_encode([false]));
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([false], JSON_THROW_ON_ERROR));
         }
 
         $str = substr(str_shuffle('abcdefghijklmnopqrstuvwxyz'), 0, 4);
@@ -294,9 +284,12 @@ class ContentsController extends AppController
         try {
             $uploadedFile->moveTo($target);
             $file_url = $this->request->getAttribute('webroot') . 'contents/file_image/' . $new_name;
-            return $this->response->withType('application/json')->withStringBody(json_encode([$file_url]));
-        } catch (\Throwable $e) {
-            return $this->response->withType('application/json')->withStringBody(json_encode([false]));
+
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([$file_url], JSON_THROW_ON_ERROR));
+        } catch (Throwable $e) {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([false], JSON_THROW_ON_ERROR));
         }
     }
 
@@ -311,7 +304,7 @@ class ContentsController extends AppController
     private function resolveFilePath(string $file_name): ?string
     {
         $candidates = [
-            ROOT    . DS . 'files'   . DS . $file_name,
+            ROOT . DS . 'files' . DS . $file_name,
             WWW_ROOT . 'uploads' . DS . $file_name,
         ];
         foreach ($candidates as $path) {
@@ -319,6 +312,7 @@ class ContentsController extends AppController
                 return $path;
             }
         }
+
         return null;
     }
 
@@ -347,6 +341,7 @@ class ContentsController extends AppController
         }
 
         $display_name = $content->file_name ?: $safe_file_name;
+
         return $this->response->withFile($file_path, ['download' => true, 'name' => $display_name]);
     }
 
@@ -382,7 +377,12 @@ class ContentsController extends AppController
      */
     public function fileImage(string $file_name): Response
     {
-        if (!$file_name || !preg_match('/^[a-zA-Z0-9_\-\.]+$/', $file_name) || strlen($file_name) > 255 || str_starts_with($file_name, '.')) {
+        if (
+            !$file_name
+            || !preg_match('/^[a-zA-Z0-9_\-\.]+$/', $file_name)
+            || strlen($file_name) > 255
+            || str_starts_with($file_name, '.')
+        ) {
             throw new NotFoundException(__('Invalid filename'));
         }
 
@@ -406,24 +406,18 @@ class ContentsController extends AppController
     /**
      * Admin: display learner's study history details / 管理者: 受講者の学習履歴詳細表示
      */
-    public function adminRecord(int $course_id, int $user_id): void
+    public function adminRecord(int $course_id, int $user_id): ?Response
     {
         $course = $this->fetchTable('Courses')->get($course_id);
         $identity = $this->Authentication->getIdentity();
-        $role = $identity ? $identity->get('role') : 'user';
+        $role = $identity ? ($identity['role'] ?? 'user') : 'user';
 
         $contentsTable = $this->fetchTable('Contents');
-        if (method_exists($contentsTable, 'getContentRecord')) {
-            $contents = $contentsTable->getContentRecord($user_id, $course_id, $role);
-        } else {
-            $contents = $contentsTable->find()
-                ->where(['course_id' => $course_id])
-                ->orderByAsc('sort_no')
-                ->all();
-        }
+        $contents = $contentsTable->getContentRecord($user_id, $course_id, $role);
 
         $this->set(compact('course', 'contents'));
-        $this->render('index');
+
+        return $this->render('index');
     }
 
     /**

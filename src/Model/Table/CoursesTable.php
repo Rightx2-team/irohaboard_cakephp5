@@ -7,7 +7,6 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Table;
@@ -15,8 +14,14 @@ namespace App\Model\Table;
 use Cake\ORM\Query\SelectQuery;
 use Cake\Validation\Validator;
 
+/**
+ * @extends \App\Model\Table\AppTable<\App\Model\Entity\Course>
+ */
 class CoursesTable extends AppTable
 {
+    /**
+     * Configure the table, its associations and its behaviors.
+     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -30,20 +35,23 @@ class CoursesTable extends AppTable
         ]);
 
         $this->belongsToMany('Groups', [
-            'joinTable'        => 'ib_groups_courses',
-            'foreignKey'       => 'course_id',
+            'joinTable' => 'ib_groups_courses',
+            'foreignKey' => 'course_id',
             'targetForeignKey' => 'group_id',
-            'saveStrategy'     => 'replace',
+            'saveStrategy' => 'replace',
         ]);
 
         $this->belongsToMany('Users', [
-            'joinTable'        => 'ib_users_courses',
-            'foreignKey'       => 'course_id',
+            'joinTable' => 'ib_users_courses',
+            'foreignKey' => 'course_id',
             'targetForeignKey' => 'user_id',
-            'saveStrategy'     => 'replace',
+            'saveStrategy' => 'replace',
         ]);
     }
 
+    /**
+     * Define the default validation rules for this table.
+     */
     public function validationDefault(Validator $validator): Validator
     {
         $validator
@@ -59,6 +67,9 @@ class CoursesTable extends AppTable
      * Finder that applies the default sort order. / デフォルトのソート順を適用するFinder
      * Equivalent to $order = "Course.sort_no" in CakePHP2. / CakePHP2の $order = "Course.sort_no" に相当。
      * Usage example: $this->Courses->find('sorted') / 使用例: $this->Courses->find('sorted')
+     *
+     * @param \Cake\ORM\Query\SelectQuery<\App\Model\Entity\Course> $query
+     * @return \Cake\ORM\Query\SelectQuery<\App\Model\Entity\Course>
      */
     public function findSorted(SelectQuery $query): SelectQuery
     {
@@ -68,13 +79,13 @@ class CoursesTable extends AppTable
     /**
      * Reorder courses. / コースの並べ替え
      *
-     * @param array $id_list List of course IDs in sort order. / コースのIDリスト（並び順）
+     * @param list<int|string> $id_list List of course IDs in sort order. / コースのIDリスト（並び順）
      */
     public function setOrder(array $id_list): void
     {
         foreach ($id_list as $i => $id) {
             $sql = 'UPDATE ib_courses SET sort_no = :sort_no WHERE id = :id';
-            $this->rawQuery($sql, ['sort_no' => ($i + 1), 'id' => $id]);
+            $this->rawQuery($sql, ['sort_no' => $i + 1, 'id' => $id]);
         }
     }
 
@@ -92,7 +103,7 @@ class CoursesTable extends AppTable
         // Check courses directly assigned to the user. / ユーザーに直接割り当てられたコースを確認
         $stmt = $conn->execute(
             'SELECT COUNT(*) as cnt FROM ib_users_courses WHERE user_id = ? AND course_id = ?',
-            [$user_id, $course_id]
+            [$user_id, $course_id],
         );
         $row = $stmt->fetch('assoc');
         if ((int)($row['cnt'] ?? 0) > 0) {
@@ -104,7 +115,7 @@ class CoursesTable extends AppTable
             'SELECT COUNT(*) as cnt FROM ib_groups_courses gc'
             . ' INNER JOIN ib_users_groups ug ON gc.group_id = ug.group_id AND ug.user_id = ?'
             . ' WHERE gc.course_id = ?',
-            [$user_id, $course_id]
+            [$user_id, $course_id],
         );
         $row = $stmt->fetch('assoc');
 
@@ -121,8 +132,9 @@ class CoursesTable extends AppTable
         $params = ['course_id' => $course_id];
 
         $this->rawQuery(
-            'DELETE FROM ib_contents_questions WHERE content_id IN (SELECT id FROM ib_contents WHERE course_id = :course_id)',
-            $params
+            'DELETE FROM ib_contents_questions WHERE content_id IN '
+                . '(SELECT id FROM ib_contents WHERE course_id = :course_id)',
+            $params,
         );
         $this->rawQuery('DELETE FROM ib_contents WHERE course_id = :course_id', $params);
         $this->rawQuery('DELETE FROM ib_courses WHERE id = :course_id', $params);

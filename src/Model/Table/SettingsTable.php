@@ -7,15 +7,20 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Table;
 
 use Cake\Validation\Validator;
 
+/**
+ * @extends \App\Model\Table\AppTable<\App\Model\Entity\Setting>
+ */
 class SettingsTable extends AppTable
 {
+    /**
+     * Configure the table, its associations and its behaviors.
+     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -25,6 +30,9 @@ class SettingsTable extends AppTable
         $this->setPrimaryKey('id');
     }
 
+    /**
+     * Define the default validation rules for this table.
+     */
     public function validationDefault(Validator $validator): Validator
     {
         $validator->notEmptyString('setting_key');
@@ -36,7 +44,7 @@ class SettingsTable extends AppTable
     /**
      * Get the list of system setting values. / システム設定の値のリストを取得
      *
-     * @return array List of setting values (associative array). / 設定値リスト（連想配列）
+     * @return array<string, string> List of setting values (associative array). / 設定値リスト（連想配列）
      */
     public function getSettings(): array
     {
@@ -53,14 +61,14 @@ class SettingsTable extends AppTable
     /**
      * Save system settings. / システム設定を保存
      *
-     * @param array $settings List of setting values to save (associative array). / 保存する設定値リスト（連想配列）
+     * @param array<string, string> $settings List of setting values to save (associative array). / 保存する設定値リスト（連想配列）
      */
     public function setSettings(array $settings): void
     {
         foreach ($settings as $key => $value) {
             $this->rawQuery(
                 'UPDATE ib_settings SET setting_value = :setting_value WHERE setting_key = :setting_key',
-                ['setting_key' => $key, 'setting_value' => $value]
+                ['setting_key' => $key, 'setting_value' => $value],
             );
         }
     }

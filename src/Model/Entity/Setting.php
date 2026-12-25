@@ -7,13 +7,18 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Entity;
 
 use Cake\ORM\Entity;
 
+/**
+ * @property int $id
+ * @property string $setting_key
+ * @property string $setting_name
+ * @property string $setting_value
+ */
 class Setting extends Entity
 {
     /**

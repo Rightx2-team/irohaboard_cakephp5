@@ -7,15 +7,20 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Table;
 
 use Cake\Validation\Validator;
 
+/**
+ * @extends \App\Model\Table\AppTable<\App\Model\Entity\ContentsQuestion>
+ */
 class ContentsQuestionsTable extends AppTable
 {
+    /**
+     * Configure the table, its associations and its behaviors.
+     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -29,6 +34,9 @@ class ContentsQuestionsTable extends AppTable
         ]);
     }
 
+    /**
+     * Define the default validation rules for this table.
+     */
     public function validationDefault(Validator $validator): Validator
     {
         $validator
@@ -55,13 +63,13 @@ class ContentsQuestionsTable extends AppTable
     /**
      * Reorder questions. / 問題の並べ替え
      *
-     * @param array $id_list List of question IDs in sort order. / 問題のIDリスト（並び順）
+     * @param list<int|string> $id_list List of question IDs in sort order. / 問題のIDリスト（並び順）
      */
     public function setOrder(array $id_list): void
     {
         foreach ($id_list as $i => $id) {
             $sql = 'UPDATE ib_contents_questions SET sort_no = :sort_no WHERE id = :id';
-            $this->rawQuery($sql, ['sort_no' => ($i + 1), 'id' => $id]);
+            $this->rawQuery($sql, ['sort_no' => $i + 1, 'id' => $id]);
         }
     }
 
@@ -78,6 +86,6 @@ class ContentsQuestionsTable extends AppTable
             ->where(['content_id' => $content_id])
             ->first();
 
-        return (int)($result['sort_no'] ?? 0) + 1;
+        return (int)($result->sort_no ?? 0) + 1;
     }
 }

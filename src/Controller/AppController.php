@@ -7,24 +7,31 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Controller;
 
 use Cake\Controller\Controller;
+use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\Http\Cookie\Cookie;
-use Cake\Http\Response;
+use Cake\Http\Exception\BadRequestException;
+use Cake\Http\Exception\UnauthorizedException;
 use Cake\I18n\I18n;
+use DateTime;
 
 /**
  * Application Controller
  * Equivalent to CakePHP2's AppController.
  * CakePHP2の AppController に相当。
+ *
+ * @property \Authentication\Controller\Component\AuthenticationComponent $Authentication
  */
 class AppController extends Controller
 {
+    /**
+     * Load the components used by this controller.
+     */
     public function initialize(): void
     {
         parent::initialize();
@@ -66,7 +73,8 @@ class AppController extends Controller
             if ($session->read('Setting.app_dir') != APP) {
                 $session->delete('Setting');
                 if ($this->readAuthUser()) {
-                    $this->redirect($this->Authentication->logout());
+                    $event->setResult($this->redirect($this->Authentication->logout() ?? '/users/login'));
+
                     return;
                 }
             }
@@ -88,13 +96,17 @@ class AppController extends Controller
                 $role = $user['role'] ?? '';
                 if (!in_array($role, ['admin', 'manager', 'editor', 'teacher'], true)) {
                     $this->Flash->error(__('管理画面へのアクセス権限がありません'));
-                    $this->redirect($this->Authentication->logout());
+                    $event->setResult($this->redirect($this->Authentication->logout() ?? '/admin/users/login'));
+
                     return;
                 }
             }
         }
     }
 
+    /**
+     * Apply the frame policy before rendering the response.
+     */
     public function beforeRender(EventInterface $event): void
     {
         parent::beforeRender($event);
@@ -105,21 +117,33 @@ class AppController extends Controller
     // Session operations / セッション操作
     // -------------------------------------------------------------------------
 
+    /**
+     * Read a value from the current session.
+     */
     protected function readSession(string $key): mixed
     {
         return $this->request->getSession()->read($key) ?? '';
     }
 
+    /**
+     * Remove a value from the current session.
+     */
     protected function deleteSession(string $key): void
     {
         $this->request->getSession()->delete($key);
     }
 
+    /**
+     * Check whether the session contains the requested key.
+     */
     protected function hasSession(string $key): bool
     {
         return $this->request->getSession()->check($key);
     }
 
+    /**
+     * Store a value in the current session.
+     */
     protected function writeSession(string $key, mixed $value): void
     {
         $this->request->getSession()->write($key, $value);
@@ -133,27 +157,39 @@ class AppController extends Controller
     // 読み取りは request->getCookieCollection() で行う。
     // -------------------------------------------------------------------------
 
+    /**
+     * Read a cookie from the current request.
+     */
     protected function readCookie(string $key): mixed
     {
         return $this->request->getCookie($key) ?? '';
     }
 
+    /**
+     * Expire a cookie on the response.
+     */
     protected function deleteCookie(string $key): void
     {
-        $cookie = (new Cookie($key))->withExpiry(new \DateTime('-1 year'));
+        $cookie = (new Cookie($key))->withExpiry(new DateTime('-1 year'));
         $this->response = $this->response->withCookie($cookie);
     }
 
+    /**
+     * Check whether the request contains the named cookie.
+     */
     protected function hasCookie(string $key): bool
     {
         return $this->request->getCookie($key) !== null;
     }
 
+    /**
+     * Attach a cookie to the response.
+     */
     protected function writeCookie(string $key, mixed $value, bool $encrypt = true, string $expires = '+2 weeks'): void
     {
         $cookie = (new Cookie($key))
             ->withValue(is_array($value) ? json_encode($value) : (string)$value)
-            ->withExpiry(new \DateTime($expires))
+            ->withExpiry(new DateTime($expires))
             ->withHttpOnly(true)
             ->withPath(ini_get('session.cookie_path') ?: '/');
 
@@ -177,16 +213,40 @@ class AppController extends Controller
         if ($identity === null) {
             return null;
         }
-        $user = $identity->getOriginalData()->toArray();
+        $data = $identity->getOriginalData();
+        $user = $data instanceof EntityInterface ? $data->toArray() : $data;
         if ($key === null) {
             return $user;
         }
+
         return $user[$key] ?? null;
     }
 
+    /**
+     * Check whether an authenticated user is available.
+     */
     protected function isLogined(): bool
     {
         return $this->Authentication->getIdentity() !== null;
+    }
+
+    /**
+     * Return the integer primary key used by ib_users.
+     */
+    protected function requireUserId(): int
+    {
+        $id = $this->Authentication->getIdentifier();
+        if (is_int($id) && $id > 0) {
+            return $id;
+        }
+        if (is_string($id)) {
+            $parsed = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($parsed !== false) {
+                return $parsed;
+            }
+        }
+
+        throw new UnauthorizedException(__('Invalid access'));
     }
 
     // -------------------------------------------------------------------------
@@ -202,6 +262,9 @@ class AppController extends Controller
         return $this->request->getQuery($key) ?? $default;
     }
 
+    /**
+     * Check whether the request contains the named query parameter.
+     */
     protected function hasQuery(string $key): bool
     {
         return $this->request->getQuery($key) !== null;
@@ -225,7 +288,35 @@ class AppController extends Controller
         if ($key === null) {
             return $this->request->getData() ?: $default;
         }
+
         return $this->request->getData($key) ?? $default;
+    }
+
+    /**
+     * Validate the integer primary keys submitted by the sorting widgets.
+     *
+     * @return list<int>
+     */
+    protected function getOrderIds(): array
+    {
+        $input = $this->request->getData('id_list');
+        if (!is_array($input)) {
+            throw new BadRequestException(__('Invalid order'));
+        }
+
+        $ids = [];
+        foreach ($input as $id) {
+            if (!is_int($id) && !is_string($id)) {
+                throw new BadRequestException(__('Invalid order'));
+            }
+            $parsed = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($parsed === false) {
+                throw new BadRequestException(__('Invalid order'));
+            }
+            $ids[] = $parsed;
+        }
+
+        return $ids;
     }
 
     // -------------------------------------------------------------------------
@@ -243,24 +334,39 @@ class AppController extends Controller
         return $this->request->getParam('prefix') === 'Admin';
     }
 
+    /**
+     * Check whether the current action edits an existing record.
+     */
     protected function isEditPage(): bool
     {
         $action = $this->request->getParam('action');
+
         return in_array($action, ['edit', 'adminEdit'], true);
     }
 
+    /**
+     * Check whether the current action displays a learning record.
+     */
     protected function isRecordPage(): bool
     {
         $action = $this->request->getParam('action');
+
         return in_array($action, ['record', 'adminRecord'], true);
     }
 
+    /**
+     * Check whether the current action displays a login page.
+     */
     protected function isLoginPage(): bool
     {
         $action = $this->request->getParam('action');
+
         return in_array($action, ['login', 'adminLogin'], true);
     }
 
+    /**
+     * Check whether the current request uses HTTPS.
+     */
     protected function isHTTPS(): bool
     {
         return $this->request->is('https');
@@ -280,18 +386,18 @@ class AppController extends Controller
         $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
         if ($forwarded !== '') {
             $ips = explode(',', $forwarded);
-            $ip  = trim($ips[0]);
+            $ip = trim($ips[0]);
         } else {
             $ip = $_SERVER['REMOTE_ADDR'] ?? '';
         }
 
         $logs = $this->fetchTable('Logs');
-        $log  = $logs->newEntity([
-            'log_type'    => $log_type,
+        $log = $logs->newEntity([
+            'log_type' => $log_type,
             'log_content' => $log_content,
-            'user_id'     => $this->readAuthUser('id'),
-            'user_ip'     => $ip,
-            'user_agent'  => $_SERVER['HTTP_USER_AGENT'] ?? '',
+            'user_id' => $this->readAuthUser('id'),
+            'user_ip' => $ip,
+            'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
         ]);
         $logs->save($log);
     }

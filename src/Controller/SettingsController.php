@@ -7,11 +7,15 @@ use Cake\Core\Configure;
 
 class SettingsController extends AppController
 {
+    /**
+     * List system settings in the administration area.
+     */
     public function adminIndex(): void
     {
         if ($this->request->is(['post', 'put'])) {
             if (Configure::read('demo_mode')) {
                 $this->Flash->error(__('デモモードでは保存できません'));
+
                 return;
             }
 
@@ -42,7 +46,7 @@ class SettingsController extends AppController
         }
 
         $settings = $this->fetchTable('Settings')->getSettings();
-        $colors   = Configure::read('theme_colors');
+        $colors = Configure::read('theme_colors');
         $this->set(compact('settings', 'colors'));
     }
 }

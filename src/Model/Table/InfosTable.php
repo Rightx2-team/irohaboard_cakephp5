@@ -7,16 +7,20 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Model\Table;
 
-use Cake\ORM\Query\SelectQuery;
 use Cake\Validation\Validator;
 
+/**
+ * @extends \App\Model\Table\AppTable<\App\Model\Entity\Info>
+ */
 class InfosTable extends AppTable
 {
+    /**
+     * Configure the table, its associations and its behaviors.
+     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -26,13 +30,16 @@ class InfosTable extends AppTable
         $this->setPrimaryKey('id');
 
         $this->belongsToMany('Groups', [
-            'joinTable'        => 'ib_infos_groups',
-            'foreignKey'       => 'info_id',
+            'joinTable' => 'ib_infos_groups',
+            'foreignKey' => 'info_id',
             'targetForeignKey' => 'group_id',
-            'saveStrategy'     => 'replace',
+            'saveStrategy' => 'replace',
         ]);
     }
 
+    /**
+     * Define the default validation rules for this table.
+     */
     public function validationDefault(Validator $validator): Validator
     {
         $validator->notEmptyString('title');
@@ -46,7 +53,7 @@ class InfosTable extends AppTable
      *
      * @param int      $user_id User ID. / ユーザID
      * @param int|null $limit   Number of records to retrieve. / 取得件数
-     * @return array List of announcements. / お知らせ一覧
+     * @return array<\App\Model\Entity\Info> List of announcements. / お知らせ一覧
      */
     public function getInfos(int $user_id, ?int $limit = null): array
     {
@@ -83,7 +90,7 @@ class InfosTable extends AppTable
      *
      * @param int      $user_id User ID. / ユーザID
      * @param int|null $limit   Number of records to retrieve. / 取得件数
-     * @return array List of announcement IDs. / お知らせIDリスト
+     * @return list<mixed> List of announcement IDs. / お知らせIDリスト
      */
     private function getInfoIdList(int $user_id, ?int $limit = null): array
     {

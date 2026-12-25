@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\Http\Exception\NotFoundException;
-use Cake\Core\Configure;
 use Cake\Http\Response;
 
 class RecordsController extends AppController
 {
+    /**
+     * List learning records in the administration area.
+     */
     public function adminIndex(): ?Response
     {
         $recordsTable = $this->fetchTable('Records');
@@ -16,11 +18,11 @@ class RecordsController extends AppController
         // Search conditions / 検索条件
         $conditions = [];
 
-        $course_id        = $this->request->getQuery('course_id', '');
-        $content_title    = $this->request->getQuery('content_title', '');
-        $username         = $this->request->getQuery('username', '');
-        $name             = $this->request->getQuery('name', '');
-        $group_id         = $this->request->getQuery('group_id', '');
+        $course_id = $this->request->getQuery('course_id', '');
+        $content_title = $this->request->getQuery('content_title', '');
+        $username = $this->request->getQuery('username', '');
+        $name = $this->request->getQuery('name', '');
+        $group_id = $this->request->getQuery('group_id', '');
         $content_category = $this->request->getQuery('content_category', '');
 
         if ($course_id !== '') {
@@ -43,7 +45,7 @@ class RecordsController extends AppController
 
         // Safely retrieve date range / 日付範囲の安全な取得
         $from_date = $this->resolveDate($this->request->getQuery('from_date'), date('Y-m-d', strtotime('-1 month')));
-        $to_date   = $this->resolveDate($this->request->getQuery('to_date'),   date('Y-m-d'));
+        $to_date = $this->resolveDate($this->request->getQuery('to_date'), date('Y-m-d'));
 
         $conditions['Records.created >='] = $from_date . ' 00:00:00';
         $conditions['Records.created <='] = $to_date . ' 23:59:59';
@@ -56,25 +58,28 @@ class RecordsController extends AppController
 
         $records = $this->paginate($query, ['limit' => 20]);
 
-        $groups  = $this->fetchTable('Groups')->find('list', keyField: 'id', valueField: 'title')->toArray();
+        $groups = $this->fetchTable('Groups')->find('list', keyField: 'id', valueField: 'title')->toArray();
         $courses = $this->fetchTable('Courses')->find('list', keyField: 'id', valueField: 'title')->toArray();
 
         $this->set(compact('records', 'groups', 'group_id', 'courses', 'content_category', 'from_date', 'to_date'));
+
         return null;
     }
 
     /**
      * Resolve a query parameter to a date string / クエリパラメータを日付文字列に解決する
      */
-    private function resolveDate($raw, string $default): string
+    private function resolveDate(mixed $raw, string $default): string
     {
         if (is_array($raw) && !empty($raw)) {
             $str = implode('-', array_filter($raw));
+
             return strtotime($str) !== false ? $str : $default;
         }
         if (is_string($raw) && $raw !== '' && strtotime($raw) !== false) {
             return $raw;
         }
+
         return $default;
     }
 
@@ -105,13 +110,13 @@ class RecordsController extends AppController
 
         $recordsTable = $this->fetchTable('Records');
         $record = $recordsTable->newEntity([
-            'user_id'       => $user_id,
-            'course_id'     => $content->course_id,
-            'content_id'    => $content_id,
-            'study_sec'     => (int)($data['study_sec'] ?? 0),
+            'user_id' => $user_id,
+            'course_id' => $content->course_id,
+            'content_id' => $content_id,
+            'study_sec' => (int)($data['study_sec'] ?? 0),
             'understanding' => isset($data['understanding']) ? (int)$data['understanding'] : null,
-            'is_passed'     => -1,
-            'is_complete'   => (int)($data['is_complete'] ?? 0),
+            'is_passed' => -1,
+            'is_complete' => (int)($data['is_complete'] ?? 0),
         ]);
 
         if ($recordsTable->save($record)) {
@@ -119,6 +124,7 @@ class RecordsController extends AppController
             if ($this->request->is('ajax')) {
                 return $this->response->withType('text/plain')->withStringBody('OK');
             }
+
             return $this->redirect(['controller' => 'Contents', 'action' => 'index', $content->course_id]);
         }
 
@@ -126,6 +132,7 @@ class RecordsController extends AppController
             return $this->response->withType('text/plain')->withStringBody('NG');
         }
         $this->Flash->error(__('学習履歴の保存に失敗しました'));
+
         return $this->redirect(['controller' => 'Contents', 'action' => 'index', $content->course_id]);
     }
 }

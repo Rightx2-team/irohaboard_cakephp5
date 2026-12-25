@@ -7,19 +7,19 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\Controller;
 
 use Cake\Http\Exception\NotFoundException;
+use Cake\Http\Response;
 
 class ContentsQuestionsController extends AppController
 {
     /**
      * Present questions / grade test / 問題を出題 / テスト採点
      */
-    public function index(int $content_id, ?int $record_id = null): void
+    public function index(int $content_id, ?int $record_id = null): ?Response
     {
         $content = $this->fetchTable('Contents')->get($content_id, contain: ['Courses']);
 
@@ -35,8 +35,8 @@ class ContentsQuestionsController extends AppController
         }
 
         $questions = $this->fetchTable('ContentsQuestions');
-        $records   = $this->fetchTable('Records');
-        $record    = null;
+        $records = $this->fetchTable('Records');
+        $record = null;
 
         if ($record_id !== null) {
             // Test result display mode / テスト結果表示モード
@@ -55,15 +55,13 @@ class ContentsQuestionsController extends AppController
                 ->where(['content_id' => $content_id, 'id IN' => $question_id_list])
                 ->orderByAsc('FIELD(id,' . implode(',', $question_id_list) . ')')
                 ->all();
-
         } elseif ($this->readSession('Iroha.RondomQuestions.' . $content_id . '.id_list') !== '') {
             // Random question info exists in session / セッションにランダム出題情報あり
-            $question_id_list  = $this->readSession('Iroha.RondomQuestions.' . $content_id . '.id_list');
+            $question_id_list = $this->readSession('Iroha.RondomQuestions.' . $content_id . '.id_list');
             $contentsQuestions = $questions->find()
                 ->where(['content_id' => $content_id, 'id IN' => $question_id_list])
                 ->orderByAsc('FIELD(id,' . implode(',', $question_id_list) . ')')
                 ->all();
-
         } elseif ($content->question_count > 0) {
             // Random question presentation / ランダム出題
             $contentsQuestions = $questions->find()
@@ -77,7 +75,6 @@ class ContentsQuestionsController extends AppController
                 $question_id_list[] = $q->id;
             }
             $this->writeSession('Iroha.RondomQuestions.' . $content_id . '.id_list', $question_id_list);
-
         } else {
             // Standard question presentation / 通常出題
             $contentsQuestions = $questions->find()
@@ -88,24 +85,24 @@ class ContentsQuestionsController extends AppController
 
         // Grading process / 採点処理
         if ($this->request->is('post')) {
-            $details    = [];
+            $details = [];
             $full_score = 0;
             $pass_score = 0;
-            $my_score   = 0;
-            $pass_rate  = $content->pass_rate;
+            $my_score = 0;
+            $pass_rate = $content->pass_rate;
 
             foreach ($contentsQuestions as $q) {
                 $question_id = $q->id;
-                $answer      = $this->getData('answer_' . $question_id);
-                $correct     = $q->correct;
-                $corrects    = explode(',', $correct);
-                $score       = $q->score;
+                $answer = $this->getData('answer_' . $question_id);
+                $correct = $q->correct;
+                $corrects = explode(',', $correct);
+                $score = $q->score;
 
                 if (count($corrects) > 1) {
                     $is_correct = $this->isMultiCorrect($answer, $corrects) ? 1 : 0;
-                    $answer     = is_array($answer) ? implode(',', $answer) : null;
+                    $answer = is_array($answer) ? implode(',', $answer) : null;
                 } else {
-                    $is_correct = ($answer == $correct) ? 1 : 0;
+                    $is_correct = $answer == $correct ? 1 : 0;
                 }
 
                 $full_score += $score;
@@ -115,32 +112,32 @@ class ContentsQuestionsController extends AppController
 
                 $details[] = [
                     'question_id' => $question_id,
-                    'answer'      => $answer,
-                    'correct'     => $correct,
-                    'is_correct'  => $is_correct,
-                    'score'       => $score,
+                    'answer' => $answer,
+                    'correct' => $correct,
+                    'is_correct' => $is_correct,
+                    'score' => $score,
                 ];
             }
 
-            $pass_score = ($full_score * $pass_rate) / 100;
-            $is_passed  = ($my_score >= $pass_score) ? 1 : 0;
-            $study_sec  = $this->getData('ContentsQuestion')['study_sec'] ?? 0;
+            $pass_score = $full_score * $pass_rate / 100;
+            $is_passed = $my_score >= $pass_score ? 1 : 0;
+            $study_sec = $this->getData('ContentsQuestion')['study_sec'] ?? 0;
 
             $recordEntity = $records->newEntity([
-                'user_id'     => $this->readAuthUser('id'),
-                'course_id'   => $content->course->id,
-                'content_id'  => $content_id,
-                'full_score'  => $full_score,
-                'pass_score'  => $pass_score,
-                'score'       => $my_score,
-                'is_passed'   => $is_passed,
-                'study_sec'   => $study_sec,
+                'user_id' => $this->readAuthUser('id'),
+                'course_id' => $content->course_id,
+                'content_id' => $content_id,
+                'full_score' => $full_score,
+                'pass_score' => $pass_score,
+                'score' => $my_score,
+                'is_passed' => $is_passed,
+                'study_sec' => $study_sec,
                 'is_complete' => 1,
             ]);
 
             if ($records->save($recordEntity)) {
                 $new_record_id = $recordEntity->id;
-                $rq            = $this->fetchTable('RecordsQuestions');
+                $rq = $this->fetchTable('RecordsQuestions');
 
                 foreach ($details as $detail) {
                     $detail['record_id'] = $new_record_id;
@@ -148,28 +145,40 @@ class ContentsQuestionsController extends AppController
                 }
 
                 $this->deleteSession('Iroha.RondomQuestions.' . $content_id . '.id_list');
-                $this->redirect(['action' => 'record', $content_id, $new_record_id]);
-                return;
+
+                return $this->redirect(['action' => 'record', $content_id, $new_record_id]);
             }
         }
 
-        $is_record       = $this->isRecordPage();
+        $is_record = $this->isRecordPage();
         $is_admin_record = $this->isAdminPage() && $this->isRecordPage();
 
         $this->set(compact('content', 'contentsQuestions', 'record', 'is_record', 'is_admin_record'));
+
+        return null;
     }
 
-    public function record(int $content_id, int $record_id): void
+    /**
+     * Display the answers and results for a learning record.
+     */
+    public function record(int $content_id, int $record_id): ?Response
     {
-        $this->index($content_id, $record_id);
-        $this->render('index');
+        $response = $this->index($content_id, $record_id);
+
+        return $response ?? $this->render('index');
     }
 
-    public function adminRecord(int $content_id, int $record_id): void
+    /**
+     * Display a learner's answers and results for an administrator.
+     */
+    public function adminRecord(int $content_id, int $record_id): ?Response
     {
-        $this->record($content_id, $record_id);
+        return $this->record($content_id, $record_id);
     }
 
+    /**
+     * List test questions in the administration area.
+     */
     public function adminIndex(int $content_id): void
     {
         $contentsQuestions = $this->fetchTable('ContentsQuestions')->find()
@@ -182,13 +191,20 @@ class ContentsQuestionsController extends AppController
         $this->set(compact('content', 'contentsQuestions'));
     }
 
-    public function adminAdd(int $content_id): void
+    /**
+     * Create an entry in test questions.
+     */
+    public function adminAdd(int $content_id): ?Response
     {
-        $this->adminEdit($content_id);
-        $this->render('admin_edit');
+        $response = $this->adminEdit($content_id);
+
+        return $response ?? $this->render('admin_edit');
     }
 
-    public function adminEdit(int $content_id, ?int $question_id = null): void
+    /**
+     * Edit an entry in test questions.
+     */
+    public function adminEdit(int $content_id, ?int $question_id = null): ?Response
     {
         $questions = $this->fetchTable('ContentsQuestions');
 
@@ -202,9 +218,9 @@ class ContentsQuestionsController extends AppController
             $data = $this->request->getData();
 
             if ($question_id === null) {
-                $data['user_id']    = $this->readAuthUser('id');
+                $data['user_id'] = $this->readAuthUser('id');
                 $data['content_id'] = $content_id;
-                $data['sort_no']    = $questions->getNextSortNo($content_id);
+                $data['sort_no'] = $questions->getNextSortNo($content_id);
             }
 
             $entity = $question_id ? $questions->get($question_id) : $questions->newEmptyEntity();
@@ -212,8 +228,8 @@ class ContentsQuestionsController extends AppController
 
             if ($questions->save($entity)) {
                 $this->Flash->success(__('問題が保存されました'));
-                $this->redirect(['controller' => 'ContentsQuestions', 'action' => 'adminIndex', $content_id]);
-                return;
+
+                return $this->redirect(['controller' => 'ContentsQuestions', 'action' => 'adminIndex', $content_id]);
             }
             $this->Flash->error(__('The contents question could not be saved. Please, try again.'));
         } else {
@@ -221,9 +237,14 @@ class ContentsQuestionsController extends AppController
         }
 
         $this->set(compact('content', 'entity'));
+
+        return null;
     }
 
-    public function adminDelete(?int $question_id = null): void
+    /**
+     * Delete an entry from test questions.
+     */
+    public function adminDelete(?int $question_id = null): ?Response
     {
         $questions = $this->fetchTable('ContentsQuestions');
 
@@ -236,27 +257,38 @@ class ContentsQuestionsController extends AppController
 
         if ($questions->delete($question)) {
             $this->Flash->success(__('問題が削除されました'));
-            $this->redirect(['controller' => 'ContentsQuestions', 'action' => 'adminIndex', $question->content_id]);
-            return;
+
+            return $this->redirect([
+                'controller' => 'ContentsQuestions',
+                'action' => 'adminIndex',
+                $question->content_id,
+            ]);
         }
 
         $this->Flash->error(__('The contents question could not be deleted. Please, try again.'));
-        $this->redirect(['action' => 'adminIndex']);
+
+        return $this->redirect(['action' => 'adminIndex']);
     }
 
+    /**
+     * Save the submitted display order for test questions.
+     */
     public function adminOrder(): void
     {
         $this->autoRender = false;
 
         if ($this->request->is('ajax')) {
-            $this->fetchTable('ContentsQuestions')->setOrder($this->getData('id_list'));
+            $this->fetchTable('ContentsQuestions')->setOrder($this->getOrderIds());
             echo 'OK';
         }
     }
 
+    /**
+     * @param list<string> $corrects
+     */
     private function isMultiCorrect(mixed $answers, array $corrects): bool
     {
-        if (!isset($answers) || $answers === null) {
+        if (!is_array($answers)) {
             return false;
         }
         if (count($answers) !== count($corrects)) {
@@ -267,6 +299,7 @@ class ContentsQuestionsController extends AppController
                 return false;
             }
         }
+
         return true;
     }
 }

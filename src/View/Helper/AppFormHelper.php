@@ -7,7 +7,6 @@
  * @link          https://irohaboard.irohasoft.jp
  * @license       https://www.gnu.org/licenses/gpl-3.0.en.html GPL License
  */
-
 declare(strict_types=1);
 
 namespace App\View\Helper;
@@ -27,7 +26,7 @@ class AppFormHelper extends FormHelper
      * Equivalent to AppHelper::inputExp() in CakePHP2. / CakePHP2の AppHelper::inputExp() に相当
      *
      * @param string $fieldName Field name. / フィールド名
-     * @param array  $options   Input options. / input オプション
+     * @param array<string, mixed> $options   Input options. / input オプション
      * @param string $exp       Description text. / 説明テキスト
      * @return string HTML
      */
@@ -47,14 +46,14 @@ class AppFormHelper extends FormHelper
      * Equivalent to AppHelper::inputRadio() in CakePHP2. / CakePHP2の AppHelper::inputRadio() に相当
      *
      * @param string $fieldName Field name. / フィールド名
-     * @param array  $options   Options. / オプション
+     * @param array<string, mixed> $options   Options. / オプション
      * @param string $exp       Description text. / 説明テキスト
      * @return string HTML
      */
     public function inputRadio(string $fieldName, array $options = [], string $exp = ''): string
     {
-        $options['type']      = 'radio';
-        $options['legend']    = $options['legend'] ?? false;
+        $options['type'] = 'radio';
+        $options['legend'] = $options['legend'] ?? false;
         $options['separator'] = $options['separator'] ?? '　';
 
         if ($exp !== '') {
@@ -70,7 +69,7 @@ class AppFormHelper extends FormHelper
      * Equivalent to AppHelper::searchField() in CakePHP2. / CakePHP2の AppHelper::searchField() に相当
      *
      * @param string $fieldName Field name. / フィールド名
-     * @param array  $options   Additional options. / 追加オプション
+     * @param array<string, mixed> $options   Additional options. / 追加オプション
      * @return string HTML
      */
     public function searchField(string $fieldName, array $options = []): string
@@ -89,13 +88,13 @@ class AppFormHelper extends FormHelper
      * Equivalent to AppHelper::searchDate() in CakePHP2. / CakePHP2の AppHelper::searchDate() に相当
      *
      * @param string $fieldName Field name. / フィールド名
-     * @param array  $options   Additional options. / 追加オプション
+     * @param array<string, mixed> $options   Additional options. / 追加オプション
      * @return string HTML
      */
     public function searchDate(string $fieldName, array $options = []): string
     {
         $defaults = [
-            'type'  => 'date',
+            'type' => 'date',
             'class' => 'form-control',
             'style' => 'width:initial; display: inline;',
         ];
@@ -118,8 +117,12 @@ class AppFormHelper extends FormHelper
      * @param string $block_class Additional CSS class. / 追加CSSクラス
      * @return string HTML
      */
-    public static function block(string $label, string $content, bool $is_bold = false, string $block_class = ''): string
-    {
+    public static function block(
+        string $label,
+        string $content,
+        bool $is_bold = false,
+        string $block_class = '',
+    ): string {
         $content = $is_bold ? '<h5>' . $content . '</h5>' : $content;
 
         return '<div class="form-group ' . h($block_class) . '">'

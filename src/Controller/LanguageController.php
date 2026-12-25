@@ -7,13 +7,19 @@ use Cake\Http\Response;
 
 class LanguageController extends AppController
 {
+    /**
+     * Load the components used by this controller.
+     */
     public function initialize(): void
     {
         parent::initialize();
         $this->Authentication->allowUnauthenticated(['switch']);
     }
 
-    public function switch(string $lang): Response
+    /**
+     * Store the selected UI language and redirect to the return path.
+     */
+    public function switch(string $lang): ?Response
     {
         $allowed = ['ja_JP', 'en_US'];
         if (!in_array($lang, $allowed, true)) {
@@ -26,6 +32,7 @@ class LanguageController extends AppController
         if ($returnUrl && str_starts_with($returnUrl, '/') && !str_starts_with($returnUrl, '//')) {
             return $this->redirect($returnUrl);
         }
+
         return $this->redirect('/');
     }
 }
